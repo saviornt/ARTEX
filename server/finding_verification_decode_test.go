@@ -59,7 +59,12 @@ func decodeSnapshot(t *testing.T, respHead string, raw []byte) (*evidence.Store,
 }
 
 func TestDecodeEvidenceBodyGzipQuoteFound(t *testing.T) {
-	raw := gzipBody(t, []byte(decodeHTML))
+	// decodeHTML alone is too short to compress: compress/flate (Go 1.27+) then
+	// emits a stored block, which carries the plain text verbatim. The repetitive
+	// comment makes a Huffman-coded block the smaller choice, so the quote
+	// cannot be found without decoding.
+	body := decodeHTML + "\n<!--" + strings.Repeat(" padding", 64) + " -->"
+	raw := gzipBody(t, []byte(body))
 	if strings.Contains(string(raw), "admin") {
 		t.Fatal("fixture is not compressed")
 	}
@@ -67,8 +72,8 @@ func TestDecodeEvidenceBodyGzipQuoteFound(t *testing.T) {
 	if err != nil || truncated {
 		t.Fatalf("decode: truncated=%v err=%v", truncated, err)
 	}
-	if string(out) != decodeHTML {
-		t.Fatalf("decoded %q, want %q", out, decodeHTML)
+	if string(out) != body {
+		t.Fatalf("decoded %q, want %q", out, body)
 	}
 	if !strings.Contains(normalizeEvidenceText(string(out)), normalizeEvidenceText(decodeQuote)) {
 		t.Fatalf("quote %q not found in decoded body", decodeQuote)

@@ -72,6 +72,9 @@ func TestDoStreamHonorsConfiguredRetries(t *testing.T) {
 	cfg := Config{
 		Format: FormatOpenAI, BaseURL: srv.URL, APIKey: "k", Model: "m",
 		MaxRetries: 1, RetryInterval: time.Millisecond,
+		// doStream is called below NewProvider, which is what normally fills in
+		// the default client, so the test has to supply one itself.
+		HTTPClient: srv.Client(),
 	}
 	if _, err := doStream(context.Background(), cfg, srv.URL, []byte(`{}`), func(*http.Request) {}, "openai"); err == nil {
 		t.Fatal("want error after retries are exhausted")
