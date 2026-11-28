@@ -41,7 +41,7 @@ CREATE TRIGGER trg_companies_upd BEFORE UPDATE ON companies
 CREATE TABLE IF NOT EXISTS assets (
     id              BIGSERIAL PRIMARY KEY,
     type            TEXT NOT NULL CHECK (type IN (
-                        'root_domain','ip','subdomain','app','service','endpoint'
+                        'root_domain','ip','subdomain','app','service','endpoint','artifact'
                     )),
     company_id      BIGINT REFERENCES companies(id) ON DELETE SET NULL,
     -- explicit: caller/user selected the company; scope: derived from company_scope.
@@ -109,6 +109,23 @@ ALTER TABLE assets ALTER COLUMN company_source SET NOT NULL;
 ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_company_source_check;
 ALTER TABLE assets ADD CONSTRAINT assets_company_source_check
     CHECK (company_source IN ('explicit','scope'));
+-- Artifact assets: files under reverse engineering (binaries, app packages, firmware,
+-- JS/Electron bundles). Keyed by sha256; the scope/approval gates treat them like
+-- network assets so RE findings carry the same audit trail (see rea-integration-plan.md).
+-- The type CHECK is re-stated here (the inline CREATE TABLE constraint only applies to
+-- fresh installs) so existing databases gain 'artifact' on the next startup.
+ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_type_check;
+ALTER TABLE assets ADD CONSTRAINT assets_type_check
+    CHECK (type IN ('root_domain','ip','subdomain','app','service','endpoint','artifact'));
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS artifact_sha256 TEXT;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS artifact_name   TEXT;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS artifact_format TEXT;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS artifact_family TEXT;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS artifact_size   BIGINT;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS artifact_source TEXT;
+-- One artifact asset per content hash, shared across tasks (task_ids accumulates).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_av2_artifact_sha256
+    ON assets(artifact_sha256) WHERE type = 'artifact' AND artifact_sha256 IS NOT NULL;
 DROP TRIGGER IF EXISTS trg_av2_upd ON assets;
 CREATE TRIGGER trg_av2_upd BEFORE UPDATE ON assets
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -896,6 +913,16 @@ CREATE TRIGGER trg_mcp_upd BEFORE UPDATE ON mcp_servers
 -- Inserted only when missing; never overwrites a server the user has configured/enabled (schema.sql runs Exec at every startup).
 INSERT INTO mcp_servers (name, transport, url, env, enabled)
 VALUES ('ScopeSentry', 'http', NULL, '{"X-API-Key":""}', false)
+ON CONFLICT (name) DO NOTHING;
+
+-- Default reverse-engineering analysis MCP: REA (rea-agents), run as the `rea-mcp`
+-- compose sidecar over streamable HTTP. Disabled by default; the operator enables it
+-- on the MCP page once the sidecar is up. Seeded here (like ScopeSentry) so a raw
+-- `psql < schema.sql` init also gets it, and never overwrites a server the user edits.
+-- timeout_seconds is generous: Ghidra/radare analyses legitimately run minutes, and a
+-- cold provider's first query can exceed the 120s default (see rea-mcp-contract.md).
+INSERT INTO mcp_servers (name, transport, url, env, enabled, timeout_seconds)
+VALUES ('rea', 'http', 'http://rea-mcp:8425/mcp', '{}', false, 900)
 ON CONFLICT (name) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS mcp_tools_cache (

@@ -12,6 +12,7 @@ import { CopyButton } from "@/components/copy-button";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
 import { Markdown } from "@/components/markdown";
+import { ReaEvidenceView, tryParseReaEvidence } from "@/components/rea-evidence";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -181,9 +182,13 @@ function FindingDetailInner() {
                 </CardHeader>
                 <CardContent>
                   {finding.evidence ? (
-                    <pre className="max-h-[46vh] overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap">
-                      {finding.evidence}
-                    </pre>
+                    tryParseReaEvidence(finding.evidence) ? (
+                      <ReaEvidenceView text={finding.evidence} />
+                    ) : (
+                      <pre className="max-h-[46vh] overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+                        {finding.evidence}
+                      </pre>
+                    )
                   ) : (
                     <p className="text-sm text-muted-foreground">(no evidence)</p>
                   )}
@@ -225,7 +230,9 @@ function FindingDetailInner() {
                 <CardContent>
                   {finding.report_stale ? (
                     <Alert>
-                      <AlertDescription>Traffic evidence has changed; the detailed report is pending an update.</AlertDescription>
+                      <AlertDescription>
+                        Traffic evidence has changed; the detailed report is pending an update.
+                      </AlertDescription>
                     </Alert>
                   ) : null}
                   {finding.report ? (

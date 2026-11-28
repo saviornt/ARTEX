@@ -65,5 +65,32 @@ services:
       - ./skills:/app/skills
     restart: unless-stopped
 
+  # REA reverse-engineering MCP sidecar. Opt-in: start it with
+  #   docker compose --profile rea up -d --build
+  # The ARTEX `rea` MCP entry is seeded DISABLED (db/schema.sql); enable it on the
+  # MCP page once this sidecar is up. It shares ./data with artex at the SAME path
+  # (/app/data), so a target ARTEX writes to /app/data/tasks/<id>/rea/ is readable by
+  # REA at the identical path — no host/container translation. OSS engines are opt-in
+  # build args (see Dockerfile.rea); the default image carries the static tier only.
+  rea-mcp:
+    profiles: ["rea"]
+    build:
+      context: .
+      dockerfile: Dockerfile.rea
+      args:
+        REA_VERSION: ${REA_VERSION:-6.10.1}
+        REA_WITH_RADARE: ${REA_WITH_RADARE:-0}
+        REA_WITH_ANDROID: ${REA_WITH_ANDROID:-0}
+        REA_WITH_FIRMWARE: ${REA_WITH_FIRMWARE:-0}
+        REA_WITH_CAPTURE: ${REA_WITH_CAPTURE:-0}
+    image: artex-rea:local
+    volumes:
+      # MUST match the artex service's data mount so artifact paths resolve identically.
+      - ./data:/app/data
+    # No host port published: only the artex service reaches it over the compose network.
+    expose:
+      - "8425"
+    restart: unless-stopped
+
 volumes:
   pgdata:
