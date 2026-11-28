@@ -23,11 +23,11 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/llmrec"
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/compaction"
-	"github.com/Autumn-27/norma/llm"
-	acperm "github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/Autumn-27/artex/internal/norma/agentcore"
+	"github.com/Autumn-27/artex/internal/norma/compaction"
+	"github.com/Autumn-27/artex/internal/norma/llm"
+	acperm "github.com/Autumn-27/artex/internal/norma/permission"
+	"github.com/Autumn-27/artex/internal/norma/transcript"
 )
 
 // Config describes the LLM backend resolved from the environment.
