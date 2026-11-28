@@ -386,6 +386,11 @@ ON CONFLICT DO NOTHING`, r.kind, r.pattern, r.note); err != nil {
 // that MCP is enabled/configured.
 var builtinSkillVisibility = map[string][]string{
 	"api-recon": {"auto", "pentest", "worker"},
+	// rea: reverse engineering via the bundled REA MCP sidecar. Visible to the
+	// working agents so the planner/worker can choose RE for artifact targets, and to
+	// the retester so RE findings can be re-verified against a new build. The skill
+	// itself reports cleanly when the (disabled-by-default) sidecar is absent.
+	"rea": {"auto", "pentest", "worker", "retester"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

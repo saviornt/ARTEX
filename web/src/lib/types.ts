@@ -217,7 +217,25 @@ export interface TaskAssetView {
 }
 
 // ---- New unified asset model (new backend) ----
-export type NewAssetType = "root_domain" | "ip" | "subdomain" | "app" | "service" | "endpoint";
+export type NewAssetType = "root_domain" | "ip" | "subdomain" | "app" | "service" | "endpoint" | "artifact";
+
+export interface ReaStatus {
+  configured: boolean;
+  enabled: boolean;
+  healthy: boolean;
+  tool_count: number;
+  data_root: string;
+  url?: string;
+  last_error?: string;
+}
+
+export interface ReaArtifactUpload {
+  id: number;
+  sha256: string;
+  name: string;
+  size: number;
+  path: string;
+}
 
 export interface Asset {
   id: number;
@@ -250,6 +268,13 @@ export interface Asset {
   auth?: Record<string, unknown>[];
   method?: string;
   params?: Record<string, unknown>[];
+  // artifact (reverse-engineering target, keyed by sha256)
+  artifact_sha256?: string;
+  artifact_name?: string;
+  artifact_format?: string;
+  artifact_family?: string;
+  artifact_size?: number;
+  artifact_source?: string;
   extra?: Record<string, unknown>;
   last_seen: string;
   task_source?: string;
@@ -1354,7 +1379,6 @@ export type TaskCredential = TaskCredentialInput & {
   created_at: string;
   updated_at: string;
 };
-
 
 export interface AssetInterceptRule {
   id: number;

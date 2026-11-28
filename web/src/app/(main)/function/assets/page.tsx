@@ -6,6 +6,7 @@ import {
   BuildingIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  FileDigitIcon,
   GlobeIcon,
   KeyRoundIcon,
   LayoutTemplateIcon,
@@ -105,6 +106,7 @@ const TABS: { key: string; label: string; icon: LucideIcon }[] = [
   { key: "app", label: "Apps", icon: SmartphoneIcon },
   { key: "service", label: "Services", icon: LayoutTemplateIcon },
   { key: "endpoint", label: "Endpoints", icon: LinkIcon },
+  { key: "artifact", label: "Artifacts", icon: FileDigitIcon },
 ];
 
 export default function AssetsPage() {
@@ -406,7 +408,8 @@ export default function AssetsPage() {
                   {companies.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
-                        No companies yet. Click "Add company" in the top-right corner and fill in the asset scope; the system will automatically claim matching assets.
+                        No companies yet. Click "Add company" in the top-right corner and fill in the asset scope; the
+                        system will automatically claim matching assets.
                       </TableCell>
                     </TableRow>
                   )}
@@ -732,6 +735,51 @@ export default function AssetsPage() {
             ))}
           </AssetCard>
         </TabsContent>
+
+        {/* Artifacts (reverse-engineering targets) */}
+        <TabsContent value="artifact" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+          {searchBox}
+          <AssetCard
+            cols={["", "Name", "SHA256", "Format", "Family", "Source", ""]}
+            loaded={loaded}
+            total={total}
+            page={page}
+            size={size}
+            onSize={setSize}
+            onPage={setPage}
+            rows={currentRows}
+            selected={selected}
+            onToggleAll={(ids) => toggleSelectAll(ids)}
+          >
+            {slice(tabData("artifact")).map((a) => (
+              <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
+                <TableCell className="w-8 pr-0">
+                  <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
+                </TableCell>
+                <TableCell className="text-xs font-medium">{a.artifact_name || "—"}</TableCell>
+                <TableCell className="max-w-48 truncate font-mono text-xs" title={a.artifact_sha256}>
+                  {a.artifact_sha256 ? `${a.artifact_sha256.slice(0, 16)}…` : "—"}
+                </TableCell>
+                <TableCell className="text-xs">{a.artifact_format || "—"}</TableCell>
+                <TableCell className="text-xs">{a.artifact_family || "—"}</TableCell>
+                <TableCell className="max-w-48 truncate text-xs" title={a.artifact_source}>
+                  {a.artifact_source || "—"}
+                </TableCell>
+                <TableCell className="w-8 pl-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-muted-foreground hover:text-destructive"
+                    onClick={() => openDelete([a.id])}
+                    aria-label={`Delete artifact ${a.artifact_name || a.id}`}
+                  >
+                    <Trash2Icon className="size-3.5" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </AssetCard>
+        </TabsContent>
       </Tabs>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
@@ -739,8 +787,8 @@ export default function AssetsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm delete</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete <span className="font-semibold tabular-nums">{deleteIds.length}</span>{" "}
-               asset records. This action cannot be undone.
+              This will permanently delete <span className="font-semibold tabular-nums">{deleteIds.length}</span> asset
+              records. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -773,7 +821,10 @@ export default function AssetsPage() {
             <AlertDialogTitle>Delete company · {companyDeleteTarget?.name}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3">
-                <p>This will permanently delete the company and its asset scope configuration. This action cannot be undone.</p>
+                <p>
+                  This will permanently delete the company and its asset scope configuration. This action cannot be
+                  undone.
+                </p>
                 <label
                   htmlFor="delete-assets-opt"
                   className="flex cursor-pointer items-center gap-2.5 rounded-md border p-3 hover:bg-muted/50"
@@ -785,7 +836,9 @@ export default function AssetsPage() {
                   />
                   <span className="text-sm leading-snug">
                     Also delete all assets under this company
-                    <span className="block text-xs text-muted-foreground">Leave unchecked to keep the assets and only remove the ownership</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Leave unchecked to keep the assets and only remove the ownership
+                    </span>
                   </span>
                 </label>
               </div>
@@ -1022,7 +1075,10 @@ function CompanyDialog({ onSaved }: { onSaved: () => void }) {
       <SheetContent className="w-full! max-w-none! gap-0 p-0 sm:w-[520px]! sm:max-w-[520px]!">
         <SheetHeader className="border-b p-6">
           <SheetTitle>Add company</SheetTitle>
-          <SheetDescription>Configure the company and its asset scope. Keywords only serve as agent hints and do not automatically assign assets.</SheetDescription>
+          <SheetDescription>
+            Configure the company and its asset scope. Keywords only serve as agent hints and do not automatically
+            assign assets.
+          </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-6">
           <FieldGroup>
@@ -1183,7 +1239,10 @@ function AppendScopeDialog({ company, onSaved }: { company: Company; onSaved: ()
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Append asset scope · {company.name}</DialogTitle>
-          <DialogDescription>New scopes are appended to the existing ones. ICP matches assets exactly; company keywords only serve as agent hints.</DialogDescription>
+          <DialogDescription>
+            New scopes are appended to the existing ones. ICP matches assets exactly; company keywords only serve as
+            agent hints.
+          </DialogDescription>
         </DialogHeader>
         <FieldGroup className="py-2">
           <ScopeTextEditor

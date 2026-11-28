@@ -168,6 +168,33 @@ const DSL_FIELDS: { name: string; desc: string; ops: { op: string; desc: string 
       { op: "<=", desc: "less than or equal" },
     ],
   },
+  {
+    name: "artifact_sha256",
+    desc: "Artifact content hash (SHA256)",
+    ops: [
+      { op: "==", desc: "exact match" },
+      { op: "=", desc: "prefix/fuzzy match" },
+      { op: "!=", desc: "exclude" },
+    ],
+  },
+  {
+    name: "artifact_name",
+    desc: "Artifact filename",
+    ops: [
+      { op: "=", desc: "fuzzy match" },
+      { op: "==", desc: "exact match" },
+      { op: "!=", desc: "exclude" },
+    ],
+  },
+  {
+    name: "artifact_format",
+    desc: "Artifact format (elf/pe/apk/wasm/…)",
+    ops: [
+      { op: "==", desc: "exact match" },
+      { op: "=", desc: "fuzzy match" },
+      { op: "!=", desc: "exclude" },
+    ],
+  },
   { name: "company_id", desc: "Owning company ID (integer)", ops: [{ op: "==", desc: "equals" }] },
   { name: "task_id", desc: "Source task ID (integer)", ops: [{ op: "==", desc: "equals" }] },
 ];

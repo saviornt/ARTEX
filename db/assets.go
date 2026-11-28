@@ -39,6 +39,13 @@ type Asset struct {
 	Category       string `json:"category,omitempty"`
 	AppDescription string `json:"app_description,omitempty"`
 	AppICP         string `json:"app_icp,omitempty"`
+	// artifact fields (reverse-engineering targets, keyed by sha256)
+	ArtifactSHA256 string `json:"artifact_sha256,omitempty"`
+	ArtifactName   string `json:"artifact_name,omitempty"`
+	ArtifactFormat string `json:"artifact_format,omitempty"`
+	ArtifactFamily string `json:"artifact_family,omitempty"`
+	ArtifactSize   *int64 `json:"artifact_size,omitempty"`
+	ArtifactSource string `json:"artifact_source,omitempty"`
 	// service fields
 	URL           string           `json:"url,omitempty"`
 	ServiceType   string           `json:"service_type,omitempty"`
@@ -664,6 +671,119 @@ RETURNING id`, req.Name, catVal, descVal, icpVal, companyIDVal, companySource, t
 }
 
 // =====================================================================
+// UpsertArtifact
+// =====================================================================
+
+// UpsertArtifactReq is the input for UpsertArtifact. An artifact asset is a file
+// under reverse engineering (a binary, app package, firmware image or JS/Electron
+// bundle). It is keyed by content hash (SHA256): one asset per distinct artifact,
+// shared across tasks, so repeated analysis of the same build dedupes.
+type UpsertArtifactReq struct {
+	SHA256    string // required: lowercase hex content hash, the dedup key
+	Name      string // original filename, e.g. "app-release.apk"
+	Format    string // REA subject.identity.format, e.g. "elf", "pe", "apk", "wasm"
+	Family    string // REA subject.identity.architecture / family, e.g. "aarch64"
+	Size      *int64 // file size in bytes
+	Source    string // provenance: where the artifact came from (URL, endpoint, upload)
+	CompanyID *int64 // explicit company association; nil leaves it unattributed
+	TaskID    int64
+}
+
+// UpsertArtifact idempotently inserts or merges an artifact asset by its SHA256.
+func (s *AssetStore) UpsertArtifact(req UpsertArtifactReq) (int64, error) {
+	req.SHA256 = strings.ToLower(strings.TrimSpace(req.SHA256))
+	if req.SHA256 == "" {
+		return 0, fmt.Errorf("artifact sha256 is required")
+	}
+	if s.tx == nil {
+		return s.withCompanyScopeMutation(func(scoped *AssetStore) (int64, error) {
+			return scoped.UpsertArtifact(req)
+		})
+	}
+
+	var taskIDs string
+	if req.TaskID > 0 {
+		taskIDs = fmt.Sprintf("{%d}", req.TaskID)
+	} else {
+		taskIDs = "{}"
+	}
+
+	var nameVal, formatVal, familyVal, sourceVal, sizeVal, companyIDVal any
+	companySource := "scope"
+	if req.Name != "" {
+		nameVal = req.Name
+	}
+	if req.Format != "" {
+		formatVal = req.Format
+	}
+	if req.Family != "" {
+		familyVal = req.Family
+	}
+	if req.Source != "" {
+		sourceVal = req.Source
+	}
+	if req.Size != nil {
+		sizeVal = *req.Size
+	}
+	if req.CompanyID != nil {
+		companyIDVal = *req.CompanyID
+		companySource = "explicit"
+	}
+
+	var id int64
+	err := s.tx.QueryRow(`
+INSERT INTO assets(type, artifact_sha256, artifact_name, artifact_format, artifact_family,
+                   artifact_size, artifact_source, company_id, company_source, task_ids)
+VALUES ('artifact', $1, $2, $3, $4, $5, $6, $7, $8, $9::bigint[])
+ON CONFLICT (artifact_sha256) WHERE type = 'artifact' AND artifact_sha256 IS NOT NULL DO UPDATE SET
+    artifact_name   = COALESCE(EXCLUDED.artifact_name, assets.artifact_name),
+    artifact_format = COALESCE(EXCLUDED.artifact_format, assets.artifact_format),
+    artifact_family = COALESCE(EXCLUDED.artifact_family, assets.artifact_family),
+    artifact_size   = COALESCE(EXCLUDED.artifact_size, assets.artifact_size),
+    artifact_source = COALESCE(EXCLUDED.artifact_source, assets.artifact_source),
+    company_id      = CASE
+        WHEN EXCLUDED.company_source = 'explicit' THEN EXCLUDED.company_id
+        WHEN assets.company_source = 'explicit' AND assets.company_id IS NOT NULL THEN assets.company_id
+        ELSE COALESCE(EXCLUDED.company_id, assets.company_id)
+    END,
+    company_source  = CASE
+        WHEN EXCLUDED.company_source = 'explicit' THEN 'explicit'
+        WHEN assets.company_source = 'explicit' AND assets.company_id IS NOT NULL THEN 'explicit'
+        WHEN EXCLUDED.company_id IS NOT NULL THEN 'scope'
+        ELSE assets.company_source
+    END,
+    task_ids        = (SELECT ARRAY(SELECT DISTINCT unnest(assets.task_ids || EXCLUDED.task_ids))),
+    last_seen       = now()
+RETURNING id`, req.SHA256, nameVal, formatVal, familyVal, sizeVal, sourceVal,
+		companyIDVal, companySource, taskIDs).Scan(&id)
+	return id, err
+}
+
+// ArtifactBySHA256 returns the artifact asset with the given content hash, or nil
+// when none exists. Used by the scope gate and the Evidence adapter to resolve a
+// REA subject back to its registered, authorized artifact asset.
+func (s *AssetStore) ArtifactBySHA256(sha256 string) (*Asset, error) {
+	sha256 = strings.ToLower(strings.TrimSpace(sha256))
+	if sha256 == "" {
+		return nil, nil
+	}
+	rows, err := s.db.Query(assetSelectCols+
+		" WHERE type = 'artifact' AND artifact_sha256 = $1 LIMIT 1", sha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	assets, err := scanAssets(rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(assets) == 0 {
+		return nil, nil
+	}
+	return assets[0], nil
+}
+
+// =====================================================================
 // UpsertHTTPService
 // =====================================================================
 
@@ -1083,7 +1203,9 @@ SELECT id, type, company_id, array_to_json(task_ids)::text,
        COALESCE(url,''), COALESCE(service_type,''), COALESCE(service_name,''),
        COALESCE(favicon_mmh3,''), status_code, content_length,
        COALESCE(page_title,''), array_to_json(technologies)::text, array_to_json(auth)::text,
-       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text
+       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text,
+       COALESCE(artifact_sha256,''), COALESCE(artifact_name,''), COALESCE(artifact_format,''),
+       COALESCE(artifact_family,''), artifact_size, COALESCE(artifact_source,'')
 FROM assets
 WHERE type = $1
 ORDER BY last_seen DESC, id DESC
@@ -1114,7 +1236,9 @@ func (s *AssetStore) QueryByCompany(companyID int64, typ string, limit, offset i
        COALESCE(url,''), COALESCE(service_type,''), COALESCE(service_name,''),
        COALESCE(favicon_mmh3,''), status_code, content_length,
        COALESCE(page_title,''), array_to_json(technologies)::text, array_to_json(auth)::text,
-       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text
+       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text,
+       COALESCE(artifact_sha256,''), COALESCE(artifact_name,''), COALESCE(artifact_format,''),
+       COALESCE(artifact_family,''), artifact_size, COALESCE(artifact_source,'')
 FROM assets WHERE company_id = $1`
 	args := []any{companyID}
 	if typ != "" {
@@ -1166,7 +1290,9 @@ func (s *AssetStore) QueryByTask(taskID int64, typ string, limit, offset int) ([
        COALESCE(url,''), COALESCE(service_type,''), COALESCE(service_name,''),
        COALESCE(favicon_mmh3,''), status_code, content_length,
        COALESCE(page_title,''), array_to_json(technologies)::text, array_to_json(auth)::text,
-       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text
+       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text,
+       COALESCE(artifact_sha256,''), COALESCE(artifact_name,''), COALESCE(artifact_format,''),
+       COALESCE(artifact_family,''), artifact_size, COALESCE(artifact_source,'')
 FROM assets WHERE $1 = ANY(task_ids)`
 	args := []any{taskID}
 	if typ != "" {
@@ -1364,7 +1490,9 @@ const assetSelectCols = `SELECT id, type, company_id, array_to_json(task_ids)::t
        COALESCE(url,''), COALESCE(service_type,''), COALESCE(service_name,''),
        COALESCE(favicon_mmh3,''), status_code, content_length,
        COALESCE(page_title,''), array_to_json(technologies)::text, array_to_json(auth)::text,
-       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text
+       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text,
+       COALESCE(artifact_sha256,''), COALESCE(artifact_name,''), COALESCE(artifact_format,''),
+       COALESCE(artifact_family,''), artifact_size, COALESCE(artifact_source,'')
 FROM assets`
 
 // GetByIDs returns assets with the given ids (order preserved by id array order).
@@ -1478,6 +1606,7 @@ func scanAssets(rows *sql.Rows) ([]*Asset, error) {
 		var port, statusCode sql.NullInt64
 		var contentLength sql.NullInt64
 		var companyID sql.NullInt64
+		var artifactSize sql.NullInt64
 		if err := rows.Scan(
 			&a.ID, &a.Type, &companyID, &taskIDsRaw,
 			&a.Domain, &a.RootDomain, &a.IP, &a.CSegment, &port,
@@ -1488,8 +1617,14 @@ func scanAssets(rows *sql.Rows) ([]*Asset, error) {
 			&a.FaviconMMH3, &statusCode, &contentLength,
 			&a.PageTitle, &techsRaw, &authRaw,
 			&a.Method, &paramsRaw, &extraRaw, &a.LastSeen,
+			&a.ArtifactSHA256, &a.ArtifactName, &a.ArtifactFormat,
+			&a.ArtifactFamily, &artifactSize, &a.ArtifactSource,
 		); err != nil {
 			return nil, err
+		}
+		if artifactSize.Valid {
+			sz := artifactSize.Int64
+			a.ArtifactSize = &sz
 		}
 		if companyID.Valid {
 			cid := companyID.Int64

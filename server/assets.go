@@ -486,6 +486,12 @@ func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 			// endpoint
 			Method string           `json:"method"`
 			Params []map[string]any `json:"params"`
+			// artifact (reverse-engineering target, keyed by sha256)
+			ArtifactSHA256 string `json:"artifact_sha256"`
+			ArtifactName   string `json:"artifact_name"`
+			ArtifactFormat string `json:"artifact_format"`
+			ArtifactFamily string `json:"artifact_family"`
+			ArtifactSource string `json:"artifact_source"`
 		} `json:"assets"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -533,6 +539,8 @@ func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 				svcIP = a.IP
 			}
 			id, err = as.UpsertEndpoint(db.UpsertEndpointReq{URL: a.URL, Method: a.Method, Params: a.Params, IP: svcIP, TaskID: req.TaskID})
+		case "artifact":
+			id, err = as.UpsertArtifact(db.UpsertArtifactReq{SHA256: a.ArtifactSHA256, Name: a.ArtifactName, Format: a.ArtifactFormat, Family: a.ArtifactFamily, Source: a.ArtifactSource, TaskID: req.TaskID})
 		default:
 			errs = append(errs, errEntry{Index: i, Error: "unknown type: " + a.Type})
 			continue

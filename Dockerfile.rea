@@ -1,0 +1,59 @@
+# REA reverse-engineering MCP sidecar for ARTEX.
+#
+# Runs `rea mcp --http` (rea-agents) as a streamable-HTTP MCP server that the ARTEX
+# `rea` MCP entry (seeded disabled in db/schema.sql) connects to at
+# http://rea-mcp:8425/mcp. Built as its OWN image, separate from the ARTEX binary,
+# so the heavy RE toolchain never bloats the main image. See
+# docs/integration_plans/rea-integration-plan.md (Phase 1) and rea-mcp-contract.md.
+#
+# Engine tiers (set the OSS engines you want at build time; nothing here needs a
+# paid license — Hopper/IDA/JEB stay optional bring-your-own, mounted by the operator):
+#   - Always: the static, no-native-engine tier (ELF/PE/Mach-O/APK/.NET/WASM/JS
+#     inspection, strings, entropy, layout, compare_*). This is the ARTEX MVP surface.
+#   - REA_WITH_RADARE=1  -> rizin/radare2 (execute_rizin_command, cutter_command, debug)
+#   - REA_WITH_ANDROID=1 -> apktool + default-jre (decode_android_resources, APK graph)
+#   - REA_WITH_FIRMWARE=1 -> binwalk (extract_firmware)
+#   - REA_WITH_CAPTURE=1  -> tshark + mitmproxy (inspect_pcap_capture, web captures)
+#   - Ghidra is large and needs a JDK; install it into /opt/ghidra and set
+#     GHIDRA_INSTALL_DIR via a derived image or a mounted volume (see docs).
+
+ARG NODE_VERSION=26.13.1
+FROM node:${NODE_VERSION}-bookworm-slim AS rea
+
+ARG REA_VERSION=6.10.1
+ARG REA_WITH_RADARE=0
+ARG REA_WITH_ANDROID=0
+ARG REA_WITH_FIRMWARE=0
+ARG REA_WITH_CAPTURE=0
+
+# procps provides the `ps` that REA requires on Linux for owned-process checks
+# (see REA docs, "Linux owned-process prerequisite"). Others are opt-in engines.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      procps ca-certificates \
+    && if [ "$REA_WITH_RADARE" = "1" ]; then apt-get install -y --no-install-recommends rizin; fi \
+    && if [ "$REA_WITH_ANDROID" = "1" ]; then apt-get install -y --no-install-recommends apktool default-jre-headless; fi \
+    && if [ "$REA_WITH_FIRMWARE" = "1" ]; then apt-get install -y --no-install-recommends binwalk; fi \
+    && if [ "$REA_WITH_CAPTURE" = "1" ]; then DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tshark mitmproxy; fi \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install the pinned REA release globally. --ignore-scripts keeps the build
+# hermetic; REA downloads nothing at install time for the static tier.
+RUN npm install -g --ignore-scripts "rea-agents@${REA_VERSION}" \
+    && node "$(npm root -g)/rea-agents/scripts/rea.mjs" --version
+
+# Non-root: REA reads artifacts, never executes them, and the shared data mount is
+# owned by the ARTEX container's writer. node:bookworm ships a `node` user (uid 1000).
+USER node
+
+# Shared artifact mount: ARTEX writes targets under /app/data/tasks/<id>/rea/ and REA
+# reads them at the SAME path (compose mounts ./data into both), so no host/container
+# path translation is needed. Keep this identical to the artex service's /app/data.
+WORKDIR /app
+VOLUME ["/app/data"]
+
+EXPOSE 8425
+
+# Bind on all interfaces inside the container network so the artex service can reach it.
+# The compose network is not published to the host.
+ENV REA_MCP_OUTPUT_SCHEMA_PROFILE=compact
+ENTRYPOINT ["node", "/usr/local/lib/node_modules/rea-agents/scripts/rea.mjs", "mcp", "--http", "--host", "0.0.0.0", "--port", "8425"]

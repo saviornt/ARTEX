@@ -1,0 +1,61 @@
+{
+  "evidence_id": "ev_d3a864bf4d392f8fe8a0cd26721c7cd3bdc8147895ad68fe340367219cb99c51",
+  "evidence_format": 2,
+  "subject": {
+    "identity": {
+      "kind": "unknown",
+      "reason": "derived-from-linked-evidence"
+    },
+    "name": null,
+    "local_path": null
+  },
+  "provider": {
+    "id": "rea-artifact-comparison",
+    "name": "REA artifact comparison",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.artifact-comparison",
+  "operation": "compare_artifacts",
+  "parameters": {
+    "left_evidence_ids": [
+      "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead"
+    ],
+    "right_evidence_ids": [
+      "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead"
+    ]
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "status": "unchanged",
+    "left_manifest_id": "agm_31397b158f80a1f881867d4bba8bb863f08285c4a68ba42c87cfdd7ef21626fd",
+    "right_manifest_id": "agm_31397b158f80a1f881867d4bba8bb863f08285c4a68ba42c87cfdd7ef21626fd",
+    "summary": {
+      "unchanged": 1,
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "unknown": 0,
+      "contradiction": 0
+    },
+    "changes": [],
+    "integrity_mismatch_evidence_ids": [],
+    "limitations": [
+      "Left: Inventory covers root bytes only; child container entries were not examined.",
+      "Right: Inventory covers root bytes only; child container entries were not examined."
+    ]
+  },
+  "confidence": "derived",
+  "authority": "analyst-inference",
+  "environment": null,
+  "limitations": [
+    "Left: Inventory covers root bytes only; child container entries were not examined.",
+    "Right: Inventory covers root bytes only; child container entries were not examined."
+  ],
+  "relationship_coverage": null,
+  "locations": [],
+  "evidence_links": [
+    "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead",
+    "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead"
+  ]
+}

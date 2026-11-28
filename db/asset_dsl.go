@@ -40,9 +40,15 @@ var knownStringFields = map[string]string{
 	"bundle_id":    "bundle_id",
 	"category":     "category",
 	"app_icp":      "app_icp",
-	"method":       "method",
-	"service_type": "service_type",
-	"record_type":  "record_type",
+	"method":          "method",
+	"service_type":    "service_type",
+	"record_type":     "record_type",
+	"artifact_sha256": "artifact_sha256",
+	"sha256":          "artifact_sha256",
+	"artifact_name":   "artifact_name",
+	"artifact_format": "artifact_format",
+	"format":          "artifact_format",
+	"artifact_family": "artifact_family",
 }
 
 // knownArrayFields maps DSL field name → SQL column name (array).
@@ -255,6 +261,7 @@ func ParseDSL(s string) (*astNode, error) {
 var fullTextCols = []string{
 	"domain", "root_domain", "ip", "url", "page_title",
 	"icp", "service_name", "app_name", "app_description",
+	"artifact_name", "artifact_sha256", "artifact_format",
 }
 
 type whereBuilder struct {

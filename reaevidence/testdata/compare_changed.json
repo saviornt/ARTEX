@@ -1,0 +1,77 @@
+{
+  "evidence_id": "ev_e8ac73a5492f10af60a3c22bccee6648e9bb6e793f3f1a82c307571646a2ed90",
+  "evidence_format": 2,
+  "subject": {
+    "identity": {
+      "kind": "unknown",
+      "reason": "derived-from-linked-evidence"
+    },
+    "name": null,
+    "local_path": null
+  },
+  "provider": {
+    "id": "rea-artifact-comparison",
+    "name": "REA artifact comparison",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.artifact-comparison",
+  "operation": "compare_artifacts",
+  "parameters": {
+    "left_evidence_ids": [
+      "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead"
+    ],
+    "right_evidence_ids": [
+      "ev_14cf1f46fcdaf0d5721ffd2d5c8320d15440baec96f17972fd1aead5a567dff1"
+    ]
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "status": "changed",
+    "left_manifest_id": "agm_31397b158f80a1f881867d4bba8bb863f08285c4a68ba42c87cfdd7ef21626fd",
+    "right_manifest_id": "agm_030ab27fc4afa82b36978b4547ba5cc768f96c06d5b44e67504a38ff6623b33f",
+    "summary": {
+      "unchanged": 0,
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "unknown": 0,
+      "contradiction": 0
+    },
+    "changes": [
+      {
+        "classification": "changed",
+        "logical_path": ".",
+        "dimensions": [
+          "content"
+        ],
+        "left_occurrence_id": "occ_dcb2704a99adc1e66f2d032cfbd68c0eb985c8b57cc1837fc916df67a8d166b8",
+        "right_occurrence_id": "occ_90c4ec5d31db175fabc9ce0c288bba16455abf6521eaa39254c3348cc77afb43",
+        "left_artifact_id": "art_fa7832b19b4552529098e2b646207a67f1180480b6524a25fe34404df03928c6",
+        "right_artifact_id": "art_c3a0078e0e200398d396ef56d04b15bb0c279fa0eab51e4a8f23113fb56e3544",
+        "evidence_links": [
+          "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead",
+          "ev_14cf1f46fcdaf0d5721ffd2d5c8320d15440baec96f17972fd1aead5a567dff1"
+        ]
+      }
+    ],
+    "integrity_mismatch_evidence_ids": [],
+    "limitations": [
+      "Left: Inventory covers root bytes only; child container entries were not examined.",
+      "Right: Inventory covers root bytes only; child container entries were not examined."
+    ]
+  },
+  "confidence": "derived",
+  "authority": "analyst-inference",
+  "environment": null,
+  "limitations": [
+    "Left: Inventory covers root bytes only; child container entries were not examined.",
+    "Right: Inventory covers root bytes only; child container entries were not examined."
+  ],
+  "relationship_coverage": null,
+  "locations": [],
+  "evidence_links": [
+    "ev_2fea21965562c1a0cb22ed12bc5477a5d0e831e817359198d905aae163d4cead",
+    "ev_14cf1f46fcdaf0d5721ffd2d5c8320d15440baec96f17972fd1aead5a567dff1"
+  ]
+}
